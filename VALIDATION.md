@@ -1,3 +1,12 @@
+# Seasonal Relay 1.0.1.0
+
+Verified on 2027-01-01 against Dalamud API 15. The shared Commands, Information and Tabs files matched the canonical templates byte for byte. The clean locked Release build completed without warnings or errors.
+
+- The test suite ran 4,268 assertions, including 77 relay, 30 IPC, 25 storage, 1,203 localization and 2,933 UI checks. The UI count includes individual glyph checks.
+- The registered root command toggles the window. The only explicit argument branch is `stop`. The headless ImGui test clicked the Commands tab between Settings and Information and rendered both rows in seven languages. The table has one subcommand column. The two copy buttons delivered exactly `/seasonalrelay` and `/seasonalrelay stop` to a test-only UTF-8 clipboard callback in every language. Neither click dispatched a command. The language selector changed Japanese to English and updated command help. No system clipboard content was accessed.
+- The package check compares the parsed source and ZIP manifest fields for the same internal name, version, bilingual punchline and description. The release contains the DLL, manifest, MIT license and original icon.
+- No changes to switching or quest execution. Live gameplay and the in-game installer were not exercised.
+
 # Seasonal Relay 1.0.0.0
 
 Verified offline on 2026-12-26. Standalone Dalamud API 15 plugin by Roxyz0501, released under MIT.

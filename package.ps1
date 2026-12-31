@@ -9,6 +9,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
 
     $build = Join-Path $PSScriptRoot 'SeasonalRelay/bin/Release'
+    $source = Get-Content -LiteralPath 'SeasonalRelay/SeasonalRelay.json' -Raw -Encoding UTF8 | ConvertFrom-Json
     $manifest = Get-Content -LiteralPath (Join-Path $build 'SeasonalRelay.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $version = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $build 'SeasonalRelay.dll')).Version.ToString()
     if ($manifest.AssemblyVersion -ne $version -or $manifest.Author -ne 'Roxyz0501' -or
@@ -33,6 +34,14 @@ try {
     $zip = [IO.Compression.ZipFile]::OpenRead($pending)
     try {
         if ($zip.Entries.Count -ne $files.Length) { throw 'Unexpected ZIP content' }
+        $reader = [IO.StreamReader]::new($zip.GetEntry('SeasonalRelay.json').Open())
+        try { $packaged = $reader.ReadToEnd() | ConvertFrom-Json }
+        finally { $reader.Dispose() }
+        foreach ($key in 'InternalName', 'AssemblyVersion', 'Punchline', 'Description') {
+            if (![string]::Equals($source.$key, $packaged.$key, [StringComparison]::Ordinal)) {
+                throw "Source and ZIP differ on $key"
+            }
+        }
         foreach ($name in $files) {
             $entry = $zip.GetEntry($name)
             $fromZip = $entry.Open()

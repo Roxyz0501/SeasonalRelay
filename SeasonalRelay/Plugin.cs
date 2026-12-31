@@ -8,6 +8,7 @@ namespace SeasonalRelay;
 public sealed partial class Plugin : IDalamudPlugin
 {
     private const string Command = "/seasonalrelay";
+    private const string StopCommand = "stop";
     private readonly IDalamudPluginInterface pi;
     private readonly ICommandManager commands;
     private readonly IFramework framework;
@@ -17,6 +18,9 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly ConfigurationStore settings;
     private readonly LocalizedFonts fonts;
     private readonly CommandInfo commandInfo;
+    private readonly StandardPluginCommands commandsTab = new(
+        new PluginCommand(Command, Purpose("CommandToggle")),
+        new PluginCommand(Command, Purpose("CommandStop"), [StopCommand]));
     private readonly StandardPluginInfo info;
     private readonly CancellationTokenRegistration shutdown, unloading;
     private readonly RetainerClient retainer;
@@ -53,7 +57,7 @@ public sealed partial class Plugin : IDalamudPlugin
         relay = new(host);
         settings = new ConfigurationStore(pi.ConfigFile.FullName, (key, ex) => log.Warning(ex, "Seasonal Relay {Status}", key));
         ResolveSettings();
-        fonts = new LocalizedFonts(pi.UiBuilder.FontAtlas, [Loc.InfoGlyphs]);
+        fonts = new LocalizedFonts(pi.UiBuilder.FontAtlas, [Loc.InfoGlyphs, .. Loc.Codes.Select(commandsTab.GetFontText)]);
         commandInfo = new CommandInfo(OnCommand) { HelpMessage = T("Command") };
         info = new StandardPluginInfo(
             new PluginDependency("AutoRetainer", "AutoRetainer", true, Purpose("ArPurpose")),
@@ -100,7 +104,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void OnCommand(string command, string args)
     {
-        if (args.Trim().Equals("stop", StringComparison.OrdinalIgnoreCase)) Cancel();
+        if (args.Trim().Equals(StopCommand, StringComparison.OrdinalIgnoreCase)) Cancel();
         else if (open) open = false;
         else Open();
     }

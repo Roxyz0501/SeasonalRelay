@@ -17,7 +17,7 @@ internal static class LocaleTests
         "ArPurpose", "QPurpose", "LsPurpose", "QNote", "Idle", "Waiting", "Switching", "Running",
         "Finished", "Partial", "Already", "Skipped", "Cancelled", "Login", "Multi", "Busy", "Missing",
         "Wrong", "Timeout", "SwitchError", "Unavailable", "Locked", "Rejected", "Interrupted",
-        "DrawError", "Confirm", "SelectHint",
+        "DrawError", "Confirm", "SelectHint", "CommandToggle", "CommandStop",
     ];
 
     public static int Run()

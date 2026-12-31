@@ -15,6 +15,8 @@
   "Clear": ["選択解除","Deselect all","Auswahl aufheben","Tout désélectionner","선택 해제","取消全选","取消全選"],
   "Retry": ["再試行","Retry","Erneut versuchen","Réessayer","다시 시도","重试","重試"],
   "Command": ["/seasonalrelay で開閉、/seasonalrelay stop で停止","/seasonalrelay to toggle, /seasonalrelay stop to stop","/seasonalrelay zum Ein-/Ausblenden, /seasonalrelay stop zum Stoppen","/seasonalrelay pour afficher ou masquer, /seasonalrelay stop pour arrêter","/seasonalrelay 창 열기·닫기, /seasonalrelay stop 중지","输入 /seasonalrelay 打开或关闭窗口，输入 /seasonalrelay stop 停止执行","輸入 /seasonalrelay 開啟或關閉視窗，輸入 /seasonalrelay stop 停止執行"],
+  "CommandToggle": ["画面を開閉します。閉じても順次実行は続きます。","Toggle the window. Closing it keeps the queue running.","Blendet das Fenster ein oder aus. Die Warteschlange läuft weiter.","Affiche ou masque la fenêtre. La file continue de s’exécuter.","창을 열거나 닫습니다. 닫아도 순차 실행은 계속됩니다.","打开或关闭窗口。关闭后队列会继续运行。","開啟或關閉視窗。關閉後佇列會繼續執行。"],
+  "CommandStop": ["順次実行を停止します。依頼済みのキャラクター切り替えは続く場合があります。","Stop the queue. A character switch already requested may still finish.","Stoppt die Warteschlange. Ein bereits angeforderter Charakterwechsel kann noch erfolgen.","Arrête la file. Un changement de personnage déjà demandé peut se terminer.","순차 실행을 중지합니다. 이미 요청한 캐릭터 전환은 계속될 수 있습니다.","停止队列。已请求的角色切换可能仍会完成。","停止佇列。已要求的角色切換仍可能完成。"],
   "Relay": ["順次実行","Run in order","Nacheinander ausführen","Exécution en série","순차 실행","依次执行","依序執行"],
   "Event": ["開催中のイベント","Active event","Aktuelles Event","Événement en cours","진행 중인 이벤트","进行中的活动","進行中的活動"],
   "Refresh": ["一覧を更新","Refresh lists","Listen aktualisieren","Actualiser les listes","목록 새로고침","刷新列表","重新整理清單"],

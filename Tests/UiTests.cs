@@ -1,5 +1,8 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Drawing.Imaging;
+using Roxyz0501.Dalamud.CommonUi;
 using SeasonalRelay;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.ManagedFontAtlas;
@@ -8,6 +11,17 @@ using Dalamud.Plugin.Services;
 
 internal static unsafe class UiTests
 {
+    // Route ImGui's clipboard writes to the test process only.
+    private static string? copied;
+    private static int copies;
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static void Capture(void* user, byte* text)
+    {
+        copied = Marshal.PtrToStringUTF8((nint)text);
+        copies++;
+    }
+
     private static T Stub<T>() where T : class => DispatchProxy.Create<T, Dummy>();
 
     public static int Run(string output)
@@ -21,6 +35,7 @@ internal static unsafe class UiTests
         Dummy.CacheDirectory = Directory.CreateDirectory(Path.Combine(output, "ui-" + Guid.NewGuid().ToString("N"))).FullName;
         ImGui.CreateContext();
         var io = ImGui.GetIO();
+        io.SetClipboardTextFn = (delegate* unmanaged[Cdecl]<void*, byte*, void>)&Capture;
         io.IniFilename = null;
         io.DisplaySize = new(1440, 900);
         io.DeltaTime = 1f / 60;
@@ -41,6 +56,8 @@ internal static unsafe class UiTests
             T Field<T>(string name) => (T)typeof(Plugin).GetField(name, flags)!.GetValue(plugin)!;
             void Set(string name, object value) => typeof(Plugin).GetField(name, flags)!.SetValue(plugin, value);
             var settings = Field<ConfigurationStore>("settings");
+            var commandsTab = Field<StandardPluginCommands>("commandsTab");
+            var commandText = string.Concat(Loc.Codes.Select(commandsTab.GetFontText));
             var draw = (Action)Dummy.Events["Draw"]!;
             var update = (IFramework.OnUpdateDelegate)Dummy.Events["Update"]!;
             void Frame() { ImGui.NewFrame(); draw(); ImGui.Render(); }
@@ -53,7 +70,7 @@ internal static unsafe class UiTests
             Check(settings.Value.Language == "ja" && !Field<bool>("open"), "Closed on load");
             io.Fonts.Build();
             foreach (var font in Dummy.Fonts)
-                foreach (var c in (Loc.FontText + Loc.InfoGlyphs).Distinct().Where(c => !char.IsControl(c)))
+                foreach (var c in (Loc.FontText + Loc.InfoGlyphs + commandText).Distinct().Where(c => !char.IsControl(c)))
                     Check(font.FindGlyphNoFallback(c) != null, "Missing glyph " + c);
             var textures = new Dictionary<ulong, (nint, int, int)>();
             for (int i = 0; i < io.Fonts.Textures.Size; i++)
@@ -114,10 +131,36 @@ internal static unsafe class UiTests
             Click(79, 161);
             Click(145, 102);
             Snapshot("settings");
-            Click(180, 102);
+            Click(196, 102);
+            Check(copies == 0 && Dummy.CatalogReads == 0, "Commands directly after Settings, no automatic copy");
+            Set("start", true);
+            foreach (var language in Loc.Codes)
+            {
+                Set("code", language);
+                io.AddMousePosEvent(350, 300);
+                Frame(); Frame();
+                Snapshot("commands-" + language);
+                var text = commandsTab.GetFontText(language);
+                Check(text.Contains(Loc.Get(language, "CommandToggle")) && text.Contains(Loc.Get(language, "CommandStop")),
+                    "Command descriptions " + language);
+                int before = copies;
+                Click(870, 153);
+                Check(copies == before + 1 && copied == "/seasonalrelay", "Copy root " + language);
+                // The first row wraps in some languages.
+                Click(870, 174);
+                if (copies == before + 1) Click(870, 191);
+                Check(copies == before + 2 && copied == "/seasonalrelay stop", "Copy subcommand " + language);
+                Check(Field<bool>("open") && Field<bool>("start") && Field<int>("drawErrors") == 0,
+                    "Copy never dispatches a command " + language);
+            }
+            Command(" STOP ");
+            Check(!Field<bool>("start") && Field<bool>("open"), "Registered stop handles whitespace and case");
+            Set("code", "ja");
+            Frame(); Frame();
+            Click(240, 102);
             Snapshot("information");
             Check(Dummy.CatalogReads == 1, "One plugin status read on first display");
-            Click(224, 102);
+            Click(285, 102);
             Click(268, 133);
             Snapshot("language");
             Click(107, 180);

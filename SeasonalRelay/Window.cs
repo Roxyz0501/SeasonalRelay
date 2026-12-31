@@ -57,7 +57,8 @@ public sealed partial class Plugin
             }
             StandardPluginTabs.DrawStandardTrailingTabs(T("Settings"), "Settings", DrawSettings,
                 T("Language"), DrawLanguage, T("Support"), DrawSupport,
-                StandardPluginInfo.Title(code), DrawInfo);
+                infoLabel: StandardPluginInfo.Title(code), drawInfo: DrawInfo,
+                commandsLabel: StandardPluginCommands.Title(code), drawCommands: DrawCommands);
         }
         finally { ImGui.EndTabBar(); }
     }
@@ -301,6 +302,7 @@ public sealed partial class Plugin
         commandInfo.HelpMessage = T("Command");
     }
 
+    private void DrawCommands() => commandsTab.Draw(code);
     private void DrawInfo() => info.Draw(pi, code);
     private void DrawSupport() => StandardPluginTabs.DrawSupportContent(
         T("SupportHeading"), T("SupportBody"), T("Recipient"), T("SupportButton"));
