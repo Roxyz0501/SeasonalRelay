@@ -4,7 +4,7 @@ using Dalamud.Plugin.Services;
 namespace SeasonalRelay;
 
 internal sealed class LiveHost(IClientState client, IPlayerState player, IObjectTable objects, ICondition conditions,
-    RetainerClient retainer, QuestClient quest, SeasonCatalog catalog) : IRelayHost
+    RetainerClient retainer, QuestClient quest) : IRelayHost
 {
     private static readonly ConditionFlag[] Allowed = [ConditionFlag.NormalConditions, ConditionFlag.Mounted,
         ConditionFlag.UsingFashionAccessory];
@@ -15,8 +15,12 @@ internal sealed class LiveHost(IClientState client, IPlayerState player, IObject
     public bool MultiMode => retainer.MultiMode;
     public bool Busy => retainer.Busy;
     public bool CanSwitch => retainer.CanSwitch;
-    public bool Switch(Character target) => retainer.Relog(target);
-    public bool Active(uint festival, string id) => catalog.IsActive(festival, id);
+    public bool Switch(Character target, string id)
+    {
+        quest.PrepareSwitch(id);
+        return retainer.Relog(target);
+    }
+    public FestivalReading ReadFestival(uint festival) => SeasonCatalog.ReadFestival(festival);
     public bool Running => quest.Running;
     public string? Current => quest.Current;
     public bool HasPath(string id) => quest.HasPath(id);

@@ -1,6 +1,7 @@
 using System;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
+using Dalamud.Plugin.Ipc.Exceptions;
 
 namespace SeasonalRelay;
 
@@ -12,6 +13,7 @@ internal sealed class QuestClient(IDalamudPluginInterface pi)
     private readonly ICallGateSubscriber<string, bool> complete = pi.GetIpcSubscriber<string, bool>("Questionable.IsQuestComplete");
     private readonly ICallGateSubscriber<string, bool> accepted = pi.GetIpcSubscriber<string, bool>("Questionable.IsQuestAccepted");
     private readonly ICallGateSubscriber<string, bool> ready = pi.GetIpcSubscriber<string, bool>("Questionable.IsReadyToAcceptQuest");
+    private readonly ICallGateSubscriber<string, bool> locked = pi.GetIpcSubscriber<string, bool>("Questionable.IsQuestLocked");
     private readonly ICallGateSubscriber<string, bool> start = pi.GetIpcSubscriber<string, bool>("Questionable.StartSingleQuest");
     private readonly ICallGateSubscriber<string, bool> stop = pi.GetIpcSubscriber<string, bool>("Questionable.Stop");
 
@@ -26,6 +28,15 @@ internal sealed class QuestClient(IDalamudPluginInterface pi)
     public bool Complete(string id) => complete.InvokeFunc(id);
     public bool Accepted(string id) => accepted.InvokeFunc(id);
     public bool Ready(string id) => ready.InvokeFunc(id);
+
+    // Reading the seasonal lock refreshes Questionable's festival snapshot before
+    // entering a territory with empty festival slots. Eligibility belongs to the next character.
+    public void PrepareSwitch(string id)
+    {
+        if (!locked.HasFunction) return;
+        try { _ = locked.InvokeFunc(id); }
+        catch (IpcNotReadyError) { /* The optional provider was unregistered between calls. */ }
+    }
 
     public bool StartSingle(string id) => !Running && start.InvokeFunc(id);
 

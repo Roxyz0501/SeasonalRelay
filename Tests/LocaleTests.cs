@@ -12,7 +12,7 @@ internal static class LocaleTests
         "Settings", "Language", "LanguageHelp", "Support", "SupportHeading", "SupportBody",
         "Recipient", "SupportButton", "ConfigSaveStopped", "ConfigRecovered", "ConfigDamaged",
         "ConfigSaveFailed", "ConfigUnsupported", "Retry", "Command", "Relay", "Event", "Refresh",
-        "NoSeason", "NoRoster", "Available", "Order", "All", "Clear", "Search", "Start", "Stop",
+        "NoSeason", "UnknownFestival", "AwaitFestival", "NoRoster", "Available", "Order", "All", "Clear", "Search", "Start", "Stop",
         "Hint", "NoPath", "QuestMinutes", "SkipLocked", "NotifyOnFinish", "Safety", "CancelHint",
         "ArPurpose", "QPurpose", "LsPurpose", "QNote", "Idle", "Waiting", "Switching", "Running",
         "Finished", "Partial", "Already", "Skipped", "Cancelled", "Login", "Multi", "Busy", "Missing",

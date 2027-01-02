@@ -9,8 +9,27 @@ using Lumina.Excel.Sheets;
 
 namespace SeasonalRelay;
 
-internal sealed record EventQuest(string Id, string Name, int Level);
+internal sealed record EventQuest(string Id, string Name, int Level, byte Begin = 0, byte End = 0);
 internal sealed record Season(uint Festival, string Name, EventQuest[] Quests);
+
+// All eight slots can be empty in an inn, even while a festival is running in town.
+internal readonly record struct FestivalReading(bool Known, ushort? Phase)
+{
+    public bool Allows(EventQuest quest) =>
+        Phase is { } phase && SeasonCatalog.InPhase(phase, quest.Begin, quest.End);
+
+    public static FestivalReading Read(ReadOnlySpan<GameMain.Festival> slots, uint festival)
+    {
+        var known = false;
+        foreach (var slot in slots)
+        {
+            if (slot.Id == 0) continue;
+            known = true;
+            if (slot.Id == festival) return new(true, slot.Phase);
+        }
+        return new(known, null);
+    }
+}
 
 internal sealed class SeasonCatalog(IDataManager data)
 {
@@ -23,35 +42,23 @@ internal sealed class SeasonCatalog(IDataManager data)
         .GroupBy(q => q.Festival.RowId)
         .ToDictionary(group => group.Key, group => group.ToArray());
 
-    public Season[] ReadActive()
+    public Season[]? ReadActive()
     {
         var seasons = new List<Season>();
+        var known = false;
         foreach (var slot in CurrentFestivals())
         {
-            if (slot.Id != 0 && Index.TryGetValue(slot.Id, out var rows) &&
+            if (slot.Id == 0) continue;
+            known = true;
+            if (Index.TryGetValue(slot.Id, out var rows) &&
                 Build(rows, slot.Id, slot.Phase) is { } season)
                 seasons.Add(season);
         }
 
-        return seasons.ToArray();
+        return known ? seasons.ToArray() : null;
     }
 
-    public bool IsActive(uint festival, string questId)
-    {
-        if (festival == 0 || !ushort.TryParse(questId, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
-            return false;
-
-        foreach (var slot in CurrentFestivals())
-        {
-            if (slot.Id != festival || !Index.TryGetValue(festival, out var rows))
-                continue;
-            foreach (var row in rows)
-                if (ShortId(row.RowId) == id && InPhase(slot.Phase, row.FestivalBegin, row.FestivalEnd))
-                    return true;
-        }
-
-        return false;
-    }
+    public static FestivalReading ReadFestival(uint festival) => FestivalReading.Read(CurrentFestivals(), festival);
 
     private static unsafe ReadOnlySpan<GameMain.Festival> CurrentFestivals()
     {
@@ -82,7 +89,8 @@ internal sealed class SeasonCatalog(IDataManager data)
 
         var name = active[order[0]].JournalGenre.Value.Name.ToString();
         var quests = order.Select(id => new EventQuest(id.ToString(CultureInfo.InvariantCulture),
-            active[id].Name.ToString(), active[id].ClassJobLevel[0])).ToArray();
+            active[id].Name.ToString(), active[id].ClassJobLevel[0],
+            active[id].FestivalBegin, active[id].FestivalEnd)).ToArray();
         return new Season(festival, name, quests);
     }
 

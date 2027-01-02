@@ -53,7 +53,7 @@ public sealed partial class Plugin : IDalamudPlugin
         retainer = new(pi);
         quest = new(pi);
         catalog = new(data);
-        host = new(client, player, objects, conditions, retainer, quest, catalog);
+        host = new(client, player, objects, conditions, retainer, quest);
         relay = new(host);
         settings = new ConfigurationStore(pi.ConfigFile.FullName, (key, ex) => log.Warning(ex, "Seasonal Relay {Status}", key));
         ResolveSettings();
@@ -193,6 +193,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var people = retainer.ReadRoster();
         if (!quest.Available) { issue = "Missing"; return; }
         var available = catalog.ReadActive();
+        if (available == null) { issue = "UnknownFestival"; return; }
         var known = available.SelectMany(s => s.Quests).Select(q => q.Id).Distinct().Where(quest.HasPath).ToHashSet();
         roster = people;
         selected.RemoveAll(c => !roster.Contains(c));

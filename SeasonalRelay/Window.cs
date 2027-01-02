@@ -158,7 +158,9 @@ public sealed partial class Plugin
         {
             ImGui.SameLine(0, 18);
             var success = relay.Stage == Stage.Finished;
-            ImGui.TextColored(success ? Green : Amber, T(relay.Status));
+            ImGui.PushTextWrapPos();
+            try { ImGui.TextColored(success ? Green : Amber, T(relay.Status)); }
+            finally { ImGui.PopTextWrapPos(); }
             if (relay.Target != null) ImGui.TextUnformatted(relay.Target.Character.Address + "  /  " + relay.Quest?.Id);
             if (relay.Entries.Length != 0 && ImGui.CollapsingHeader($"{T("Order")}   {relay.Processed} / {relay.Total}###Results"))
                 DrawResults();

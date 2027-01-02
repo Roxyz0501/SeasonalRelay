@@ -8,8 +8,8 @@ internal interface IRelayHost
     bool MultiMode { get; }
     bool Busy { get; }
     bool CanSwitch { get; }
-    bool Switch(Character target);
-    bool Active(uint festival, string id);
+    bool Switch(Character target, string id);
+    FestivalReading ReadFestival(uint festival);
     bool Running { get; }
     string? Current { get; }
     bool HasPath(string id);
@@ -19,7 +19,7 @@ internal interface IRelayHost
     bool Stop(string id);
 }
 
-internal enum Stage { Idle, Waiting, Switching, Running, Finished, Partial, Cancelled, Error }
+internal enum Stage { Idle, Waiting, AwaitFestival, Switching, Running, Finished, Partial, Cancelled, Error }
 
 internal sealed class Entry(Character character)
 {
@@ -34,6 +34,8 @@ internal sealed class Relay(IRelayHost host)
     private long deadline, stableSince = -1, idleSince = -1, startedAt;
     private int minutes;
     private uint festival;
+    private FestivalReading lastFestival;
+    private long validUntil;
     private ulong expected;
     private bool skipLocked, switchedOut, observed;
     private string? owned;
@@ -43,7 +45,7 @@ internal sealed class Relay(IRelayHost host)
     public string Status { get; private set; } = "Idle";
     public Entry[] Entries { get; private set; } = [];
     public int Index { get; private set; }
-    public bool Active => Stage is Stage.Waiting or Stage.Switching or Stage.Running;
+    public bool Active => Stage is Stage.Waiting or Stage.AwaitFestival or Stage.Switching or Stage.Running;
     public Entry? Target => Index < Entries.Length ? Entries[Index] : null;
     public EventQuest? Quest => Target is { } e && e.Count < quests.Length ? quests[e.Count] : null;
     public int Total => Entries.Length * quests.Length;
@@ -67,14 +69,17 @@ internal sealed class Relay(IRelayHost host)
         if (host.Busy || host.Running) { Fail("Busy"); return; }
         if (selected.Any(c => c.Cid != expected) && (!switchAllowed || !host.CanSwitch))
         { Fail(switchAllowed ? "Missing" : "Confirm"); return; }
+        festival = eventId;
+        validUntil = 0; // A new run always needs live data.
+        var reading = ReadFestival(now);
+        if (!reading.Known) { Fail("UnknownFestival"); return; }
         foreach (var quest in plan)
         {
-            if (!host.Active(eventId, quest.Id)) { Fail("Unavailable"); return; }
+            if (!reading.Allows(quest)) { Fail("Unavailable"); return; }
             if (!host.HasPath(quest.Id)) { Fail("NoPath"); return; }
         }
 
         Entries = selected.Select(c => new Entry(c)).ToArray();
-        festival = eventId;
         quests = [.. plan];
         minutes = Math.Clamp(settings.QuestMinutes, 5, 90);
         skipLocked = settings.SkipLocked;
@@ -84,7 +89,7 @@ internal sealed class Relay(IRelayHost host)
     public void Tick(long now)
     {
         if (!Active) return;
-        if (now >= deadline) { Fail("Timeout"); return; }
+        if (now >= deadline) { Fail(Stage == Stage.AwaitFestival ? "UnknownFestival" : "Timeout"); return; }
         var cid = host.Cid;
         var target = Target!.Character;
         if (Stage == Stage.Switching)
@@ -109,18 +114,22 @@ internal sealed class Relay(IRelayHost host)
         if (stableSince < 0) stableSince = now;
         if (now - stableSince < Settlement) return;
         if (host.Running) { Fail("Busy"); return; }
-        var id = Quest!.Id;
-        if (!host.Active(festival, id)) { Fail("Unavailable"); return; }
+        var quest = Quest!;
+        var id = quest.Id;
+        var reading = ReadFestival(now);
+        if (Stage == Stage.AwaitFestival && !reading.Known) return;
+        if (cid == target.Cid && host.Complete(id)) { Target!.Already++; Advance(now); return; }
+        if (!reading.Known) { Set(Stage.AwaitFestival, deadline); return; }
+        if (!reading.Allows(quest)) { Fail("Unavailable"); return; }
         if (cid != target.Cid)
         {
             if (!host.CanSwitch) { Fail("Missing"); return; }
             switchedOut = false;
             Set(Stage.Switching, now + SwitchTimeout);
-            if (!host.Switch(target)) Fail("SwitchError");
+            if (!host.Switch(target, id)) Fail("SwitchError");
             return;
         }
 
-        if (host.Complete(id)) { Target!.Already++; Advance(now); return; }
         if (!host.HasPath(id)) { Fail("NoPath"); return; }
         if (!host.CanRun(id))
         {
@@ -137,10 +146,21 @@ internal sealed class Relay(IRelayHost host)
         Set(Stage.Running, now + minutes * 60_000L);
     }
 
+    private FestivalReading ReadFestival(long now)
+    {
+        var live = host.ReadFestival(festival);
+        if (!live.Known) return now < validUntil ? lastFestival : default;
+
+        // Bridge at most one switch + readiness window. Empty areas cannot renew it.
+        lastFestival = live;
+        validUntil = now + SwitchTimeout + WaitTimeout;
+        return live;
+    }
+
     private void Monitor(long now)
     {
         var safe = host.Safe;
-        if (safe && !host.Active(festival, owned!))
+        if (safe && ReadFestival(now) is { Known: true } reading && !reading.Allows(Quest!))
         {
             Fail("Unavailable");
             return;

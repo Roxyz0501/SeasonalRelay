@@ -1,3 +1,14 @@
+# Seasonal Relay 1.0.1.1
+
+Verified offline on 2027-01-02 with Dalamud API 15. The clean locked Release build completed with zero warnings and errors. All three shared UI sources matched the canonical files. The package script verified all four ZIP members and the bilingual listing.
+
+- 4,353 assertions passed across the relay (100), IPC (34), storage (25), localization (1,237) and headless UI (2,957).
+- A simulated town → logout → inn → town sequence used eight empty festival slots on login. The next character started the selected quest once. Separate checks covered completed and locked quests, phase changes, cancellation, recovery, and losing festival data while a quest finishes.
+- One festival reading is kept in memory for the current run. Only nonempty data renews the five-minute limit. Each new run requires fresh data. A missing reading after expiry cannot authorize a switch or a new quest. The readiness deadline still applies, and ten simulated waiting ticks made no extra completion checks.
+- The optional Questionable lock check runs at most once per switch request. Tests covered an absent provider and a provider disappearing during the call. The outgoing character's result is discarded. No new background work, network requests or persistence was added.
+- A separate local sheet check covered 279 festival and phase combinations in each of four game languages. Quest 5377 was eligible for phases 0 through 3 and excluded at phase 4 in all four.
+- Live character switching, navigation out of an inn and in-game installation remain untested.
+
 # Seasonal Relay 1.0.1.0
 
 Verified on 2027-01-01 against Dalamud API 15. The shared Commands, Information and Tabs files matched the canonical templates byte for byte. The clean locked Release build completed without warnings or errors.

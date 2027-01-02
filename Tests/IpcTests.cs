@@ -1,6 +1,7 @@
 using System.Reflection;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
+using Dalamud.Plugin.Ipc.Exceptions;
 using SeasonalRelay;
 
 internal static class IpcTests
@@ -31,6 +32,7 @@ internal static class IpcTests
             if (!Available || method.Name != "InvokeFunc" || !args.SequenceEqual(expected))
                 throw new InvalidOperationException($"Unexpected IPC invocation {name}.{method.Name}");
             Calls++;
+            if (Result is Exception error) throw error;
             return Result;
         }
     }
@@ -101,16 +103,32 @@ internal static class IpcTests
         var complete = Add<ICallGateSubscriber<string, bool>>("Questionable.IsQuestComplete", false, quest);
         var accepted = Add<ICallGateSubscriber<string, bool>>("Questionable.IsQuestAccepted", false, quest);
         var ready = Add<ICallGateSubscriber<string, bool>>("Questionable.IsReadyToAcceptQuest", true, quest);
+        const string lockGate = "Questionable.IsQuestLocked";
+        var locked = Add<ICallGateSubscriber<string, bool>>(lockGate, true, quest);
         var start = Add<ICallGateSubscriber<string, bool>>("Questionable.StartSingleQuest", true, quest);
         var stop = Add<ICallGateSubscriber<string, bool>>("Questionable.Stop", true, "Seasonal Relay");
         var q = new QuestClient(pi);
         foreach (var (name, channel) in gates.Where(x => x.Key.StartsWith("Questionable.", StringComparison.Ordinal)))
         {
+            if (name == lockGate) continue;
             channel.Gate.Available = false;
             Check(!q.Available, "required provider " + name);
             channel.Gate.Available = true;
         }
         Check(q.Available, "required functions available");
+        locked.Available = false;
+        q.PrepareSwitch(quest);
+        Check(q.Available && locked.Calls == 0, "missing optional seasonal lock provider");
+        locked.Available = true;
+        q.PrepareSwitch(quest);
+        Check(locked.Calls == 1, "refresh the festival snapshot even when the outgoing character is locked");
+        locked.Result = new IpcNotReadyError(lockGate);
+        q.PrepareSwitch(quest);
+        Check(locked.Calls == 2, "optional provider unregistered during preparation without a retry");
+        locked.Result = false;
+        q.PrepareSwitch(quest);
+        Check(locked.Calls == 3 && ready.Calls == 0 && accepted.Calls == 0 && complete.Calls == 0 &&
+            start.Calls == 0 && stop.Calls == 0, "preparation does not decide eligibility or control quest execution");
         Check(q.HasPath(quest) && !q.Complete(quest) && !q.Accepted(quest) && q.Ready(quest), "ready quest");
         path.Result = ready.Result = false;
         complete.Result = accepted.Result = true;
